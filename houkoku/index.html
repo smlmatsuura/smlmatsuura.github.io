@@ -39,9 +39,13 @@ textarea{resize:vertical;min-height:64px}
 .sec .hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .sec .hd b{font-size:16px}
 .sec .hd .tag{font-size:12px;color:#fff;border-radius:6px;padding:2px 8px}
-.sec .hd .n{font-size:13px;color:var(--sub);flex:1}
+.sec .hd .n{font-size:13px;color:var(--sub);flex:none}
+.sec .hd .dot2{width:12px;height:12px;border-radius:50%;flex:none}
+.sec .hd .secname{flex:1;min-width:0;font-size:16px;font-weight:700;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
+.secdel{border:none;background:none;color:var(--accent);font-size:17px;padding:4px 2px 4px 6px;flex:none}
+.addsec{margin-bottom:12px;background:#fff}
 .c-before{background:#3a6ea5}.c-during{background:#c98a1a}.c-after{background:#2e8b57}.c-all{background:#555}
-.snote{font-size:15px;min-height:60px;margin-bottom:8px;padding:8px 10px}
+.snote{font-size:15px;min-height:44px;margin-bottom:8px;padding:6px 10px}
 .add{display:block;width:100%;padding:12px;border:2px dashed #b9b9c0;border-radius:12px;background:#fafafa;font-size:15px;font-weight:700;color:var(--ink);text-align:center;font-family:inherit}
 .ph{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .ph .th{width:88px;flex:none}
@@ -135,7 +139,8 @@ textarea{resize:vertical;min-height:64px}
 .p-sum{grid-column:1 / -1;border:.9pt solid #000;padding:1.3mm 3mm;font-size:9.5pt;line-height:1.5;overflow:hidden;display:flex;gap:3mm;max-height:22mm}
 .p-sum .k{font-weight:700;font-size:9pt;flex:none;border-right:.6pt solid #000;padding-right:3mm}
 .p-sum .t{white-space:pre-wrap;flex:1;overflow:hidden;min-width:0}
-.p-note{max-height:48mm}
+.p-note{max-height:34mm;padding-top:1mm;padding-bottom:1mm}
+.p-note .t{line-height:1.32;font-size:9pt}
 .p-foot{display:flex;justify-content:space-between;font-size:8.5pt;color:#444;padding-top:2.5mm}
 .pic{border:.9pt solid #000;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:0;min-width:0}
 .pic img{width:100%;height:100%;object-fit:contain;display:block}
@@ -212,8 +217,8 @@ textarea{resize:vertical;min-height:64px}
       <button data-l="grid"><div class="mini grid"><i></i><i></i><i></i><i></i><i></i><i></i></div><b>写真だけ</b>6枚/頁</button>
       <button data-l="large"><div class="mini large"><i></i><i></i></div><b>大きく</b>2枚/頁</button>
     </div>
-    <label class="sw">施工前・施工中・施工後でページを分ける<input type="checkbox" id="split"></label>
-    <p class="hint">分けると、それぞれ新しいページから始まり、上に「施工前」などの見出しが付きます。</p>
+    <label class="sw">区分（施工前・施工中・施工後など）でページを分ける<input type="checkbox" id="split"></label>
+    <p class="hint">分けると、区分ごとに新しいページから始まり、上に見出しが付きます。区分の名前は自由に変えられ、空欄にすると見出しなしになります。</p>
   </div>
 
   <div id="secs"></div>
@@ -243,8 +248,10 @@ const SEAL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALkAAACpCAYAAAB3e5zHAA
 const SEAL_W=185,SEAL_H=169;
 const CO={name:"SML",zip:"〒564-0062",addr:"大阪府吹田市垂水町1-54-14-2",tel:"TEL:06-7508-4968",fax:"FAX:06-7508-4305"};
 const LAYOUT={list:{rows:4,cols:1},grid:{rows:3,cols:2},large:{rows:2,cols:1}};
-const SECS=[["before","施工前"],["during","施工中"],["after","施工後"]];
-const SECNAME={before:"施工前",during:"施工中",after:"施工後"};
+const DEF_SECS=[{k:"before",n:"施工前"},{k:"during",n:"施工中"},{k:"after",n:"施工後"}];
+const SECCOL=["#3a6ea5","#c98a1a","#2e8b57","#7a4fb0","#b0465a","#3b8c8c","#6b6b70"];
+function secList(){return Array.isArray(info.secs)&&info.secs.length?info.secs:DEF_SECS}
+function secCol(k){const i=secList().findIndex(x=>x.k===k);return SECCOL[(i<0?0:i)%SECCOL.length]}
 
 let info={title:"施工報告書",to:"",person:"",site:"",date:"",place:"",summary:"",layout:"list",split:true};
 let photos=[]; // {id,src,w,h,sec,proc,note}
@@ -300,14 +307,14 @@ function updPersonList(){$("personList").innerHTML=[...new Set(metaCache.filter(
 async function openReport(id){
   await doSave();
   const r=await idb("reports","readonly",s=>s.get(id));if(!r)return toast("開けませんでした");
-  cur={id:r.id,created:r.created};info={...info,done:false,secNote:{},...r.info};photos=r.photos||[];
+  cur={id:r.id,created:r.created};info={...info,done:false,secNote:{},secs:null,...r.info};photos=r.photos||[];
   try{localStorage.setItem("sr_cur",cur.id)}catch(e){}
   fillForm();renderList();show("edit");toast("開きました："+(info.site||"現場名なし"));
 }
 async function newReport(from){
   await doSave();
   cur={id:null,created:0};photos=[];
-  info={...info,to:from?from.to:"",person:from?from.person:"",site:from?from.site:"",place:"",summary:"",date:today(),done:false,secNote:{}};
+  info={...info,to:from?from.to:"",person:from?from.person:"",site:from?from.site:"",place:"",summary:"",date:today(),done:false,secNote:{},secs:null};
   try{localStorage.removeItem("sr_cur")}catch(e){}
   fillForm();renderList();show("edit");toast(from?"同じ現場で新しく作ります":"新しい報告書");
 }
@@ -331,7 +338,7 @@ $("slist").addEventListener("click",async e=>{
   if(t.dataset.op==="del"){
     if(!await ask(`「${esc(m.site||"現場名なし")}」（${fmt(m.date)}）を削除しますか？<br>元に戻せません。`))return;
     await idb("reports","readwrite",s=>s.delete(id));await idb("meta","readwrite",s=>s.delete(id));addDel(id);odSoon(500);
-    if(id===cur.id){cur={id:null,created:0};photos=[];info={...info,to:"",person:"",site:"",place:"",summary:"",date:today(),done:false,secNote:{}};try{localStorage.removeItem("sr_cur")}catch(e){};fillForm();renderList()}
+    if(id===cur.id){cur={id:null,created:0};photos=[];info={...info,to:"",person:"",site:"",place:"",summary:"",date:today(),done:false,secNote:{},secs:null};try{localStorage.removeItem("sr_cur")}catch(e){};fillForm();renderList()}
     renderSaved();toast("削除しました");
   }
 });
@@ -350,41 +357,53 @@ function dims(p){return new Promise(r=>{if(p.w&&p.h)return r();const i=new Image
 $("file").addEventListener("change",async e=>{
   const files=[...e.target.files];if(!files.length)return;
   toast(files.length+"枚 読み込み中…");let ok=0;
-  for(const f of files){try{const r=await shrink(f);photos.push({id:Date.now()+Math.random(),...r,sec:info.split?addTo:"during",proc:"",note:""});ok++}catch(err){}}
+  for(const f of files){try{const r=await shrink(f);photos.push({id:Date.now()+Math.random(),...r,sec:info.split?addTo:secList()[0].k,proc:"",note:""});ok++}catch(err){}}
   e.target.value="";renderList();savePhotos();toast(ok+"枚 追加しました"+(ok<files.length?"（読めない写真あり）":""));
 });
 
 /* ---------- 入力画面 ---------- */
 function photoNumbers(){ // 出力順の通し番号
-  const order=info.split?SECS.flatMap(([k])=>photos.filter(p=>p.sec===k)):photos.slice();
+  const order=info.split?secList().flatMap(x=>photos.filter(p=>p.sec===x.k)):photos.slice();
   const m=new Map();order.forEach((p,i)=>m.set(p,i+1));return {order,m};
 }
 function itemHTML(p,no){
   const i=photos.indexOf(p);
-  const seg=info.split?`<div class="seg">${SECS.map(([k,n])=>`<button data-sec="${k}" class="${p.sec===k?"on c-"+k:""}">${n.slice(2)||n}</button>`).join("")}</div>`:"";
+  const seg=info.split&&secList().length>1?`<div class="seg">${secList().map((x,i)=>`<button data-sec="${x.k}" ${p.sec===x.k?`class="on" style="background:${secCol(x.k)}"`:""}>${esc(x.n.trim()?(x.n.length>5?x.n.slice(0,5):x.n):"区分"+(i+1))}</button>`).join("")}</div>`:"";
   return `<div class="ph" data-i="${i}">
     <div class="th"><img src="${p.src}"><div class="no">No.${no}</div></div>
     <div class="bd">${seg}<input type="text" data-k="proc" value="${esc(p.proc)}" placeholder="工程名（例：ボード張り）"><textarea data-k="note" placeholder="コメント（空欄OK）">${esc(p.note)}</textarea></div>
     <div class="ops"><div class="hdl" title="押したまま動かす">≡</div><button data-op="del" class="del">✕</button></div></div>`;
 }
 function renderList(){
-  photos.forEach(p=>{if(!SECNAME[p.sec])p.sec="during"});
+  const ks=secList().map(x=>x.k);photos.forEach(p=>{if(!ks.includes(p.sec))p.sec=ks[0]});
   const {m}=photoNumbers();
-  const groups=info.split?SECS:[["all","写真"]];
+  const groups=info.split?secList().map(x=>[x.k,x.n]):[["all","写真"]];
   $("secs").innerHTML=groups.map(([k,n])=>{
     const list=k==="all"?photos:photos.filter(p=>p.sec===k);
-    return `<div class="sec"><div class="hd"><span class="tag c-${k}">${n}</span><span class="n">${list.length}枚</span></div>
-      ${k!=="all"?`<textarea class="snote" data-sn="${k}" placeholder="${n}のコメント（任意・${n}の最初のページに表示）">${esc((info.secNote&&info.secNote[k]||""))}</textarea>`:""}
+    const nm=n||"この区分";
+    const hd=k==="all"?`<span class="tag c-all">写真</span><span class="n" style="flex:1">${list.length}枚</span>`
+      :`<span class="dot2" style="background:${secCol(k)}"></span><input class="secname" data-sname="${k}" value="${esc(n)}" placeholder="見出しなし"><span class="n">${list.length}枚</span>${groups.length>1?`<button class="secdel" data-secdel="${k}">✕</button>`:""}`;
+    return `<div class="sec"><div class="hd">${hd}</div>
+      ${k!=="all"?`<textarea class="snote" data-sn="${k}" placeholder="${esc(nm)}のコメント（任意・最初のページに表示）">${esc((info.secNote&&info.secNote[k]||""))}</textarea>`:""}
       ${list.length?list.map(p=>itemHTML(p,m.get(p))).join(""):`<div class="empty">写真なし（なければ出力されません）</div>`}
-      <button class="add" data-add="${k}">＋ ${k==="all"?"写真":n+"の写真"}を追加</button></div>`;
-  }).join("");
+      <button class="add" data-add="${k}">＋ ${k==="all"?"写真":esc(nm)+"の写真"}を追加</button></div>`;
+  }).join("")+(info.split?`<button class="add addsec" data-addsec="1">＋ 区分を追加（例：1F、2F、調査箇所など）</button>`:"");
   const pages=buildModel().length;
   $("count").textContent=photos.length?`全${photos.length}枚 → A4 ${pages}ページ`:"";
 }
-$("secs").addEventListener("input",e=>{if(e.target.dataset.sn){info.secNote={...(info.secNote||{}),[e.target.dataset.sn]:e.target.value};saveInfo();return}const k=e.target.dataset.k;if(!k)return;photos[+e.target.closest(".ph").dataset.i][k]=e.target.value;savePhotos()});
+$("secs").addEventListener("input",e=>{if(e.target.dataset.sname){const k=e.target.dataset.sname;info.secs=secList().map(x=>x.k===k?{k,n:e.target.value}:{...x});saveInfo();return}if(e.target.dataset.sn){info.secNote={...(info.secNote||{}),[e.target.dataset.sn]:e.target.value};saveInfo();return}const k=e.target.dataset.k;if(!k)return;photos[+e.target.closest(".ph").dataset.i][k]=e.target.value;savePhotos()});
+$("secs").addEventListener("change",e=>{if(e.target.dataset.sname)renderList()});
 $("secs").addEventListener("click",async e=>{
   const b=e.target.closest("button");if(!b)return;
-  if(b.dataset.add){addTo=b.dataset.add==="all"?"during":b.dataset.add;$("file").click();return}
+  if(b.dataset.add){addTo=b.dataset.add==="all"?secList()[0].k:b.dataset.add;$("file").click();return}
+  if(b.dataset.addsec){const k="s"+Date.now().toString(36);info.secs=[...secList().map(x=>({...x})),{k,n:""}];saveInfo();renderList();const inp=document.querySelector(`[data-sname="${k}"]`);if(inp)inp.focus();return}
+  if(b.dataset.secdel){
+    const k=b.dataset.secdel,rest=secList().filter(x=>x.k!==k),cnt=photos.filter(p=>p.sec===k).length;
+    const to=rest[0],nm=secList().find(x=>x.k===k).n||"この区分";
+    if(!await ask(`「${esc(nm)}」の区分を消しますか？`+(cnt?`<br>中の写真${cnt}枚は「${esc(to.n||"最初の区分")}」に移ります。`:"")))return;
+    photos.forEach(p=>{if(p.sec===k)p.sec=to.k});info.secs=rest.map(x=>({...x}));
+    if(info.secNote){const sn={...info.secNote};delete sn[k];info.secNote=sn}
+    saveInfo();renderList();return}
   const ph=b.closest(".ph");if(!ph)return;const i=+ph.dataset.i;const p=photos[i];
   if(b.dataset.sec){p.sec=b.dataset.sec;renderList();savePhotos();return}
   const op=b.dataset.op;
@@ -462,7 +481,7 @@ $("impFile").addEventListener("change",async e=>{
     await idb("reports","readwrite",s=>s.put(r,r.id));
     await idb("meta","readwrite",s=>s.put({id:r.id,to:r.info.to,person:r.info.person,site:r.info.site,date:r.info.date,title:r.info.title,done:!!r.info.done,count:(r.photos||[]).length,updated:r.updated,thumb},r.id));
     ex?upd++:added++;
-    if(r.id===cur.id){info={...info,done:false,secNote:{},...r.info};photos=r.photos||[];fillForm();renderList()}
+    if(r.id===cur.id){info={...info,done:false,secNote:{},secs:null,...r.info};photos=r.photos||[];fillForm();renderList()}
   }
   renderSaved();
   ask(`読み込みました。<br>新しく追加：${added}件<br>更新：${upd}件<br>変更なし：${skip}件`,true);
@@ -472,7 +491,7 @@ $("impFile").addEventListener("change",async e=>{
 function buildModel(){
   const c=LAYOUT[info.layout],per=c.rows*c.cols,hasSum=!!info.summary.trim();
   const {order,m}=photoNumbers();
-  const groups=info.split?SECS.map(([k,n])=>({label:n,note:(info.secNote&&info.secNote[k]||""),list:order.filter(p=>p.sec===k)})).filter(g=>g.list.length||g.note.trim()):[{label:null,note:"",list:order}];
+  const groups=info.split?secList().map(x=>({label:x.n.trim()||null,note:(info.secNote&&info.secNote[x.k]||""),list:order.filter(p=>p.sec===x.k)})).filter(g=>g.list.length||g.note.trim()):[{label:null,note:"",list:order}];
   if(!groups.length)groups.push({label:null,note:"",list:[]});
   const pages=[];
   groups.forEach(g=>{
@@ -636,7 +655,7 @@ const XL=(()=>{
       if(pg.note){
         const nt=pg.note.replace(/\s+$/,"");
         const lines=Math.min(10,nt.split("\n").reduce((a,l)=>a+Math.max(1,Math.ceil(l.length/48)),0));
-        const rn=add(12+(lines+1)*13);merge(rn,0,rn,12,S.sum,"【コメント】\n"+nt);add(5);
+        const rn=add(8+(lines+1)*14);merge(rn,0,rn,12,S.sum,"【コメント】\n"+nt);add(5);
       }
       // 写真の段をページに収まる高さに調整
       const used=rows.slice(pageTop).reduce((a,b)=>a+b,0)+16;
@@ -878,13 +897,13 @@ async function odSync(){
     // OneDrive → この端末
     for(const r of rmap.values()){
       const l=lmap.get(r.id);
-      if(r.x){if(l&&l.updated<=r.updated){await idb("reports","readwrite",x=>x.delete(r.id));await idb("meta","readwrite",x=>x.delete(r.id));lmap.delete(r.id);localChanged=true;if(r.id===cur.id){cur={id:null,created:0};photos=[];info={...info,to:"",person:"",site:"",place:"",summary:"",date:today(),done:false,secNote:{}};curChanged=true}}continue}
+      if(r.x){if(l&&l.updated<=r.updated){await idb("reports","readwrite",x=>x.delete(r.id));await idb("meta","readwrite",x=>x.delete(r.id));lmap.delete(r.id);localChanged=true;if(r.id===cur.id){cur={id:null,created:0};photos=[];info={...info,to:"",person:"",site:"",place:"",summary:"",date:today(),done:false,secNote:{},secs:null};curChanged=true}}continue}
       if(!l||l.updated<r.updated){
         if(r.id===cur.id&&pendingDirty)continue;
         const full=await odGet("reports/"+r.id+".json");if(!full)continue;
         await idb("reports","readwrite",x=>x.put(full,full.id));
         await idb("meta","readwrite",x=>x.put({...r},r.id));lmap.set(r.id,{...r});localChanged=true;
-        if(r.id===cur.id){info={...info,done:false,secNote:{},...full.info};photos=full.photos||[];cur.thumb=r.thumb;cur.thumbOf=photos[0]&&photos[0].id;curChanged=true}
+        if(r.id===cur.id){info={...info,done:false,secNote:{},secs:null,...full.info};photos=full.photos||[];cur.thumb=r.thumb;cur.thumbOf=photos[0]&&photos[0].id;curChanged=true}
       }
     }
     // この端末 → OneDrive
@@ -930,7 +949,7 @@ setInterval(()=>{if(!document.hidden)odSoon(100)},60000);
   try{const s=JSON.parse(localStorage.getItem("sr_info")||"null");if(s)info={...info,title:s.title||info.title,layout:s.layout||info.layout,split:s.split!==false};last=localStorage.getItem("sr_cur")}catch(e){}
   await openDB();
   let r=last?await idb("reports","readonly",s=>s.get(last)):null;
-  if(r){cur={id:r.id,created:r.created};info={...info,done:false,secNote:{},...r.info};photos=r.photos||[]}
+  if(r){cur={id:r.id,created:r.created};info={...info,done:false,secNote:{},secs:null,...r.info};photos=r.photos||[]}
   else{const old=await idb("kv","readonly",s=>s.get("photos"));if(Array.isArray(old)&&old.length){photos=old;saveReport()}}
   if(!info.date)info.date=today();
   fillForm();renderList();show("home");odInit();
