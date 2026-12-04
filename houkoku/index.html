@@ -200,8 +200,8 @@ textarea{resize:vertical;min-height:64px}
 <main id="edit" style="display:none">
   <div class="card">
     <h2>基本情報</h2>
-    <label class="f">書類名</label>
-    <select id="title"><option>施工報告書</option><option>作業写真</option><option>完了報告書</option><option>現場調査報告書</option></select>
+    <label class="f">書類名（候補から選ぶか、自由に入力）</label>
+    <input type="text" id="title" list="titleList" placeholder="例：施工報告書" autocomplete="off"><datalist id="titleList"><option value="施工報告書"><option value="作業写真"><option value="完了報告書"><option value="現場調査報告書"><option value="点検報告書"></datalist>
     <label class="f">送付先（会社名）</label><input type="text" id="to" list="toList" placeholder="例：株式会社〇〇" autocomplete="off"><datalist id="toList"></datalist>
     <label class="f">担当者名（担当者には「様」、空欄なら会社名に「御中」）</label><input type="text" id="person" list="personList" placeholder="例：工事部 山田" autocomplete="off"><datalist id="personList"></datalist>
     <label class="f">現場名</label><input type="text" id="site" placeholder="例：（仮称）ホテルGV新大阪">
@@ -224,7 +224,6 @@ textarea{resize:vertical;min-height:64px}
   <div id="secs"></div>
   <div class="count" id="count"></div>
   <input type="file" id="file" accept="image/*" multiple hidden>
-  <div class="card donecard" id="doneCard"></div>
   <p class="hint" style="text-align:center">入力内容は自動で保存されます（「保存一覧」から開けます）</p><div style="text-align:center"><button class="danger" id="newBtn">＋ 新しい報告書を作る</button></div>
 </main>
 
@@ -327,7 +326,7 @@ async function renderSaved(){
   const keys=[...g.keys()].sort((a,b)=>a.localeCompare(b,"ja"));
   $("slist").innerHTML=keys.length?keys.map(k=>`<details class="grp" ${keys.length<=3||q?"open":""}><summary>${esc(k)}<span class="c">${g.get(k).length}件</span><span class="ar">›</span></summary>
     ${g.get(k).map(m=>`<div class="rp" data-id="${m.id}">${m.thumb?`<img src="${m.thumb}">`:`<div class="ni"></div>`}
-      <div class="m" data-op="open"><b>${esc(m.site||"（現場名なし）")}</b><span>${fmt(m.date)}・${esc(m.person?m.person+" 様":"御中")}・${m.count}枚</span>${m.done?'<span class="st ok">完成</span>':'<span class="st wip">作成中</span>'}</div>
+      <div class="m" data-op="open"><b>${esc(m.site||"（現場名なし）")}</b><span>${fmt(m.date)}・${esc(m.person?m.person+" 様":"御中")}・${m.count}枚</span></div>
       <div class="bs"><button data-op="open">開く</button><button data-op="same">同じ現場で新規</button><button data-op="del" class="del">削除</button></div></div>`).join("")}</details>`).join("")
     :`<div class="empty" style="padding:30px 0">${q?"見つかりません":"まだ保存された報告書はありません"}</div>`;
 }
@@ -509,7 +508,8 @@ function buildModel(){
 /* ---------- PDF（画面プレビュー・印刷） ---------- */
 function header(){
   const per=info.person.trim();
-  return `<div class="p-title"><span>${esc(info.title)}</span></div>
+  const tl=(info.title||"").length,ts=tl<=8?"":tl<=14?"letter-spacing:.25em;padding-left:.25em":"letter-spacing:.05em;padding-left:0;font-size:16pt";
+  return `<div class="p-title" style="${ts}"><span>${esc(info.title||"")}</span></div>
   <div class="p-head">
     <div class="p-left">
       <div class="p-tos">
@@ -545,7 +545,7 @@ function pagesHTML(){
       <div class="p-foot"><span>${esc(info.site)}</span><span>${pi+1} / ${total}</span></div></div>`;
   });
 }
-function renderPreview(){$("preview").innerHTML=`<div class="prevbar"><div class="card donecard" id="prevDone"></div></div>`+pagesHTML().map(h=>`<div class="pwrap">${h}</div>`).join("");renderDone();fitPreview()}
+function renderPreview(){$("preview").innerHTML=pagesHTML().map(h=>`<div class="pwrap">${h}</div>`).join("");renderDone();fitPreview()}
 function fitPreview(){
   const P=$("preview");if(P.style.display==="none")return;
   const mm=96/25.4,pw=210*mm,ph=297*mm,s=Math.min(window.innerWidth-24,820)/pw;
@@ -747,7 +747,7 @@ ${breaks.length?`<rowBreaks count="${breaks.length}" manualBreakCount="${breaks.
   }
   return {build};
 })();
-function fileBase(){return `${info.title}_${(info.site||"現場").replace(/[\\\/:\*\?"<>\|]/g,"")}_${(info.date||"").replace(/-/g,"")}`}
+function fileBase(){return `${(info.title||"報告書").replace(/[\\\/:\*\?"<>\|]/g,"")}_${(info.site||"現場").replace(/[\\\/:\*\?"<>\|]/g,"")}_${(info.date||"").replace(/-/g,"")}`}
 
 /* ---------- タブ・出力 ---------- */
 function show(tab){
@@ -769,7 +769,7 @@ $("hCont").onclick=()=>show("edit");
 $("hRecent").addEventListener("click",e=>{const r=e.target.closest(".rp");if(r)openReport(r.dataset.id)});
 async function renderHome(){
   await doSave();await refreshLists();
-  const has=!!cur.id&&!info.done;
+  const has=!!cur.id;
   $("hCont").style.display=has?"":"none";
   $("hContSub").textContent=has?`${info.to||"送付先なし"}／${info.site||"現場名なし"}（${photos.length}枚）`:"";
   const n=metaCache.length,co=new Set(metaCache.map(m=>m.to||"")).size;
@@ -777,7 +777,7 @@ async function renderHome(){
   const rec=metaCache.slice().sort((a,b)=>b.updated-a.updated).slice(0,5);
   $("hRecentCard").style.display=rec.length?"":"none";renderOd();odSoon(300);
   $("hRecent").innerHTML=rec.map(m=>`<div class="rp" data-id="${m.id}">${m.thumb?`<img src="${m.thumb}">`:`<div class="ni"></div>`}
-    <div class="m"><b>${esc(m.site||"（現場名なし）")}</b><span>${esc(m.to||"送付先なし")}・${fmt(m.date)}・${m.count}枚</span>${m.done?'<span class="st ok">完成</span>':'<span class="st wip">作成中</span>'}</div><span style="color:#bbb;font-size:22px">›</span></div>`).join("");
+    <div class="m"><b>${esc(m.site||"（現場名なし）")}</b><span>${esc(m.to||"送付先なし")}・${fmt(m.date)}・${m.count}枚</span></div><span style="color:#bbb;font-size:22px">›</span></div>`).join("");
 }
 const FRAME_MSG="この画面（Claude内の表示）では保存・印刷が使えません。<br>GitHub Pagesに置いたURLをSafariで開くと、<b>PDF・Excel</b>どちらも保存できます。<br><br>今はプレビューで仕上がりを確認できます。";
 function loadJs(u){return new Promise((ok,ng)=>{const sc=document.createElement("script");sc.src=u;sc.onload=ok;sc.onerror=()=>ng(new Error("読み込めませんでした（電波を確認してください）"));document.head.appendChild(sc)})}
