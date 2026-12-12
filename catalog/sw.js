@@ -1,5 +1,5 @@
 // オフラインでも開けるように、アプリ本体をスマホに保存しておく
-const CACHE = 'catalog-shelf-v1';
+const CACHE = 'catalog-shelf-v2';
 const FILES = ['./', './index.html', './pdf.min.mjs', './pdf.worker.min.mjs', './manifest.webmanifest', './icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
