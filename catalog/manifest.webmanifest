@@ -1,0 +1,10 @@
+{
+  "name": "カタログ本棚",
+  "short_name": "カタログ",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f3ef",
+  "theme_color": "#f4f3ef",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}

@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="カタログ">
+<meta name="theme-color" content="#f4f3ef">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>カタログ本棚</title>
+<style>
+:root{
+  --bg:#f4f3ef; --card:#fff; --ink:#1d1d1f; --sub:#6b6b70; --line:#e2e0da;
+  --accent:#1f3a5f; --accent-soft:#e6ecf4; --mark:#ffe58a; --danger:#b3261e;
+  --safe-b:env(safe-area-inset-bottom); --safe-t:env(safe-area-inset-top);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+  font-size:16px;line-height:1.5}
+button{font:inherit;color:inherit}
+input,textarea,select{font:inherit;font-size:16px}
+header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(var(--safe-t) + 10px) 14px 8px}
+header.top h1{margin:0 0 8px;font-size:20px;letter-spacing:.02em}
+main{padding:0 14px calc(90px + var(--safe-b))}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:var(--safe-b)}
+.tabs button{flex:1;border:0;background:none;padding:9px 0 8px;font-size:12px;color:var(--sub);display:flex;flex-direction:column;align-items:center;gap:2px}
+.tabs button svg{width:24px;height:24px}
+.tabs button.on{color:var(--accent);font-weight:600}
+.badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:#fff;font-size:11px;line-height:18px;text-align:center}
+.search{display:flex;gap:8px}
+.search input{flex:1;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;outline:none}
+.search input:focus{border-color:var(--accent)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-size:14px}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
+.res{display:block;width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:14px;padding:11px 13px;margin:8px 0}
+.res .meta{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub)}
+.res .pg{font-weight:700;color:var(--ink);font-size:15px}
+.tag{font-size:11px;border-radius:6px;padding:1px 6px;background:var(--accent-soft);color:var(--accent);font-weight:600}
+.tag.price{background:#fdeedd;color:#8a4b08}
+.tag.draw{background:#e8f3ea;color:#2d6a3a}
+.res .snip{margin-top:4px;font-size:14px;color:#333;word-break:break-all}
+mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
+.muted{color:var(--sub);font-size:14px}
+.empty{text-align:center;color:var(--sub);padding:40px 10px;font-size:15px}
+.btn{border:0;border-radius:12px;padding:11px 16px;background:var(--accent);color:#fff;font-weight:600}
+.btn.sub{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+.btn.ghost{background:none;color:var(--sub);border:1px solid var(--line)}
+.btn.danger{background:none;color:var(--danger);border:1px solid #e9c5c2}
+.btn.block{width:100%}
+.row{display:flex;gap:8px;align-items:center}
+.row.wrap{flex-wrap:wrap}
+label.f{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
+.f input,.f select,input.tx,textarea.tx{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+textarea.tx{min-height:64px;resize:vertical}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--accent);width:0}
+h2{font-size:16px;margin:18px 0 6px}
+.cat .t{font-weight:700}
+.hidden{display:none!important}
+
+/* viewer */
+#viewer{position:fixed;inset:0;z-index:30;background:#3a3a3c;display:flex;flex-direction:column}
+#viewer .vh{background:#fff;padding:calc(var(--safe-t) + 6px) 8px 6px;display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+#viewer .vh .ttl{flex:1;min-width:0;font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#viewer .vh .ttl b{color:var(--ink);font-size:16px}
+.ib{border:0;background:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;flex:none}
+.ib svg{width:24px;height:24px}
+.ib.on{color:#c58a00}
+#vscroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;text-align:center}
+#vscroll canvas{display:block;margin:10px auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+#vload{color:#fff;padding:40px;font-size:15px}
+#viewer .vf{background:#fff;border-top:1px solid var(--line);padding:6px 8px calc(var(--safe-b) + 6px);display:flex;align-items:center;gap:6px}
+#viewer .vf input{width:74px;text-align:center;padding:8px;border:1px solid var(--line);border-radius:10px}
+#viewer .vf .sp{flex:1}
+.zoomtx{font-size:13px;color:var(--sub);width:42px;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(90px + var(--safe-b));transform:translateX(-50%);background:rgba(30,30,30,.92);color:#fff;padding:9px 16px;border-radius:20px;font-size:14px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1}
+
+/* compare */
+.cmp{background:#fff;border:1px solid var(--line);border-radius:14px;margin:10px 0;overflow:hidden}
+.cmp .ch{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);font-size:14px}
+.cmp .ch .t{flex:1;min-width:0}
+.cmp .cv{overflow:auto;background:#eee;max-height:70vh;-webkit-overflow-scrolling:touch}
+.cmp canvas{display:block;background:#fff}
+.cmp .memo{padding:8px 10px;font-size:14px;white-space:pre-wrap;border-top:1px solid var(--line)}
+
+dialog{border:0;border-radius:16px;padding:16px;width:min(92vw,420px)}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1 id="title">カタログ検索</h1>
+  <div id="searchArea">
+    <div class="search">
+      <input id="q" type="search" placeholder="品番やことばで検索（例：DA2F、ホテルロック）" autocomplete="off" autocapitalize="characters" enterkeyhint="search">
+    </div>
+    <div class="chips" id="makerChips"></div>
+  </div>
+</header>
+
+<main>
+  <!-- 検索 -->
+  <section id="tab-search">
+    <div id="results"></div>
+  </section>
+
+  <!-- しおり -->
+  <section id="tab-marks" class="hidden">
+    <div id="marks"></div>
+  </section>
+
+  <!-- 見比べ -->
+  <section id="tab-compare" class="hidden">
+    <p class="muted">ページを開いて「見比べに追加」を押すと、ここに並びます（3ページまで）。</p>
+    <div id="compare"></div>
+  </section>
+
+  <!-- 本棚 -->
+  <section id="tab-shelf" class="hidden">
+    <div class="card">
+      <div class="t" style="font-weight:700">カタログPDFを追加</div>
+      <p class="muted" style="margin:4px 0 8px">PDFはこのスマホの中に保存されます。電波がなくても開けます。</p>
+      <label class="f">メーカー</label>
+      <input class="tx" id="addMaker" list="makerList" placeholder="例：美和ロック">
+      <datalist id="makerList"></datalist>
+      <label class="f">カタログ名</label>
+      <input class="tx" id="addName" placeholder="例：総合カタログ第34版">
+      <div style="margin-top:12px">
+        <input type="file" id="addFile" accept="application/pdf,.pdf" class="hidden">
+        <button class="btn block" id="addBtn">PDFを選んで追加</button>
+      </div>
+      <div id="addProg" class="hidden">
+        <div class="muted" id="addMsg">保存中…</div>
+        <div class="bar"><i id="addBar"></i></div>
+        <p class="muted" style="margin:0">索引づくりの間は、この画面を開いたままにしてね。途中で閉じても、あとで続きから作れます。</p>
+      </div>
+    </div>
+    <h2>登録済みのカタログ</h2>
+    <div id="shelf"></div>
+    <p class="muted" id="storageInfo"></p>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button data-tab="search" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>検索</button>
+  <button data-tab="marks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>しおり</button>
+  <button data-tab="compare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/></svg><span>見比べ <span id="cmpCount" class="badge hidden">0</span></span></button>
+  <button data-tab="shelf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l3.5-1 2 15.5-3.5 1z"/></svg>本棚</button>
+</nav>
+
+<!-- ページ表示 -->
+<div id="viewer" class="hidden">
+  <div class="vh">
+    <button class="ib" id="vBack" aria-label="戻る"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="ttl"><b id="vPage">P.1</b> <span id="vCat"></span></div>
+    <button class="ib" id="vMark" aria-label="しおり"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
+    <button class="ib" id="vCmp" aria-label="見比べに追加"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/></svg></button>
+  </div>
+  <div id="vscroll"><div id="vload">読み込み中…</div></div>
+  <div class="vf">
+    <button class="ib" id="vPrev" aria-label="前のページ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <input id="vGo" type="number" inputmode="numeric" placeholder="P">
+    <button class="ib" id="vNext" aria-label="次のページ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>
+    <div class="sp"></div>
+    <button class="ib" id="vZoomOut" aria-label="縮小"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+    <span class="zoomtx" id="vZoom">100%</span>
+    <button class="ib" id="vZoomIn" aria-label="拡大"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg></button>
+  </div>
+</div>
+
+<dialog id="memoDlg">
+  <div style="font-weight:700" id="memoTitle">しおりのメモ</div>
+  <p class="muted" style="margin:4px 0 8px">定価・寸法・注意点などを自由に書けます。</p>
+  <textarea class="tx" id="memoText" placeholder="例：DA2F-1 ST　定価 00,000円　BS64 扉厚33〜42"></textarea>
+  <div class="row" style="margin-top:12px;justify-content:flex-end">
+    <button class="btn ghost" id="memoCancel">やめる</button>
+    <button class="btn" id="memoSave">保存</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import * as pdfjsLib from './pdf.min.mjs';
+pdfjsLib.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
+
+/* ---------- 保存（IndexedDB） ---------- */
+const DB_NAME = 'catalog-shelf', DB_VER = 1;
+let dbp = null;
+function db(){
+  if (dbp) return dbp;
+  dbp = new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, DB_VER);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore('files');                       // id -> Blob
+      d.createObjectStore('texts');                       // id -> string[]
+      d.createObjectStore('catalogs', { keyPath: 'id' });
+      d.createObjectStore('marks', { keyPath: 'id', autoIncrement: true });
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  return dbp;
+}
+async function tx(store, mode, fn){
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction(store, mode);
+    const s = t.objectStore(store);
+    let out;
+    Promise.resolve(fn(s)).then(v => { out = v; });
+    t.oncomplete = () => res(out);
+    t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error || new Error('保存できませんでした'));
+  });
+}
+const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const dbGet = (store, key) => tx(store, 'readonly', s => req(s.get(key)));
+const dbAll = (store) => tx(store, 'readonly', s => req(s.getAll()));
+const dbPut = (store, val, key) => tx(store, 'readwrite', s => req(key === undefined ? s.put(val) : s.put(val, key)));
+const dbDel = (store, key) => tx(store, 'readwrite', s => req(s.delete(key)));
+
+/* ---------- 状態 ---------- */
+let catalogs = [];             // [{id, maker, name, pages, size, indexed, addedAt}]
+const texts = new Map();       // id -> string[]
+let marks = [];
+let compare = [];              // [{catId, page}]
+let makerFilter = '';
+try { compare = JSON.parse(localStorage.getItem('cmp') || '[]'); } catch(e) { compare = []; }
+const saveCompare = () => { try { localStorage.setItem('cmp', JSON.stringify(compare)); } catch(e){} updateCmpBadge(); };
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1800); }
+const catById = id => catalogs.find(c => c.id === id);
+const catLabel = c => c ? `${c.maker}・${c.name}` : '（削除されたカタログ）';
+
+/* ---------- 文字のそろえ方 ---------- */
+// 全角→半角、品番の「ー」を「-」に
+function normText(s){
+  return s.normalize('NFKC')
+    .replace(/([A-Za-z0-9])\s*[ー－ｰ‐―−–]\s*(?=[A-Za-z0-9*＊□])/g, '$1-')
+    .replace(/[ \t　]+/g, ' ');
+}
+
+/* ---------- PDFを開く（必要な部分だけ読む） ---------- */
+class BlobRange extends pdfjsLib.PDFDataRangeTransport {
+  constructor(blob){ super(blob.size, null); this.blob = blob; }
+  requestDataRange(begin, end){
+    this.blob.slice(begin, end).arrayBuffer()
+      .then(b => this.onDataRange(begin, new Uint8Array(b)))
+      .catch(e => console.error(e));
+  }
+}
+function openPdf(blob){
+  const task = pdfjsLib.getDocument({
+    range: new BlobRange(blob),
+    disableAutoFetch: true, disableStream: true, rangeChunkSize: 1 << 19,
+    isEvalSupported: false,
+  });
+  return task;
+}
+const openDocs = new Map();   // catId -> {task, docP}
+async function getDoc(catId){
+  let o = openDocs.get(catId);
+  if (!o){
+    const blob = await dbGet('files', catId);
+    if (!blob) throw new Error('PDFが見つかりません');
+    // 開いておくのは1冊だけ（メモリ節約）
+    for (const [k, v] of openDocs){ v.task.destroy(); openDocs.delete(k); }
+    const task = openPdf(blob);
+    o = { task, docP: task.promise };
+    openDocs.set(catId, o);
+  }
+  return o.docP;
+}
+
+/* ---------- 起動 ---------- */
+async function loadAll(){
+  catalogs = (await dbAll('catalogs')).sort((a, b) => a.addedAt - b.addedAt);
+  marks = await dbAll('marks');
+  for (const c of catalogs){
+    if (!texts.has(c.id)){ const t = await dbGet('texts', c.id); if (t) texts.set(c.id, t); }
+  }
+  compare = compare.filter(x => catById(x.catId));
+  saveCompare();
+  renderChips(); renderShelf(); renderMarks(); runSearch();
+}
+
+/* ---------- タブ ---------- */
+let curTab = 'search';
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function showTab(name){
+  curTab = name;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  for (const n of ['search','marks','compare','shelf']) $('tab-' + n).classList.toggle('hidden', n !== name);
+  $('title').textContent = {search:'カタログ検索', marks:'しおり', compare:'見比べ', shelf:'本棚'}[name];
+  $('searchArea').classList.toggle('hidden', name !== 'search');
+  if (name === 'compare') renderCompare();
+  if (name === 'marks') renderMarks();
+  if (name === 'shelf') renderShelf();
+  window.scrollTo(0, 0);
+}
+function updateCmpBadge(){ const b = $('cmpCount'); b.textContent = compare.length; b.classList.toggle('hidden', !compare.length); }
+
+/* ---------- メーカーで絞り込み ---------- */
+function renderChips(){
+  const makers = [...new Set(catalogs.map(c => c.maker))];
+  $('makerList').innerHTML = makers.map(m => `<option value="${esc(m)}">`).join('');
+  const box = $('makerChips');
+  if (makers.length < 2){ box.innerHTML = ''; makerFilter = ''; return; }
+  box.innerHTML = ['', ...makers].map(m =>
+    `<button class="chip ${m === makerFilter ? 'on' : ''}" data-m="${esc(m)}">${m ? esc(m) : 'すべて'}</button>`).join('');
+  box.querySelectorAll('.chip').forEach(b => b.onclick = () => { makerFilter = b.dataset.m; renderChips(); runSearch(); });
+}
+
+/* ---------- 検索 ---------- */
+// メーカーによって呼び方が違うことば
+const SYNONYMS = [
+  ['エスカッション', 'エスカチオン', 'エスカッチョン'],
+  ['ドアクローザー', 'ドアクローザ', 'ドアチェック'],
+  ['シリンダー', 'シリンダ'],
+  ['ストライク', '受座', '受け座'],
+];
+function buildRegex(q){
+  q = normText(q).trim();
+  if (!q) return null;
+  const words = [q];
+  for (const g of SYNONYMS) for (const w of g) if (q.includes(w)) for (const o of g) if (o !== w) words.push(q.replace(w, o));
+  // 空白・ハイフンの有無を気にせず探す
+  const pats = words.map(w => [...w.replace(/[\s\-]/g, '')].map(ch => ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s\\-]*')).filter(Boolean);
+  if (!pats.length) return null;
+  return new RegExp(pats.join('|'), 'gi');
+}
+function pageTags(text){
+  const head = text.slice(0, 160);
+  const tags = [];
+  if (/外形図・切欠図\s*:\s*P\d/.test(text)) tags.push(['', '製品']);
+  if (/本文\s*:\s*P\d/.test(head) || (/外形図|切欠図|寸法図/.test(head) && !/外形図・切欠図\s*:/.test(head))) tags.push(['draw', '外形図']);
+  if (/価格/.test(head) && !/価格表\s*:/.test(head)) tags.push(['price', '価格表']);
+  return tags;
+}
+let searchTimer = null;
+$('q').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 180); });
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.target.blur(); runSearch(); } });
+
+function runSearch(){
+  const box = $('results');
+  if (!catalogs.length){
+    box.innerHTML = `<div class="empty">まだカタログがありません。<br>下の「本棚」からPDFを追加してね。</div>`;
+    return;
+  }
+  const q = $('q').value;
+  const re = buildRegex(q);
+  if (!re){
+    const pending = catalogs.filter(c => !c.indexed);
+    box.innerHTML = `<div class="empty">品番やことばを入れると、<br>載っているページが出てきます。</div>` +
+      (pending.length ? `<div class="card muted">索引ができていないカタログがあります（${pending.map(c => esc(c.name)).join('、')}）。本棚で「索引を作る」を押してね。</div>` : '');
+    return;
+  }
+  const hits = [];
+  for (const c of catalogs){
+    if (makerFilter && c.maker !== makerFilter) continue;
+    const arr = texts.get(c.id); if (!arr) continue;
+    for (let i = 0; i < arr.length; i++){
+      const t = arr[i]; if (!t) continue;
+      re.lastIndex = 0;
+      const m = re.exec(t); if (!m) continue;
+      let count = 1, series = false, mm = m;
+      do {
+        // 「DA2F SERIES」のように見出しになっている＝その商品の本文ページ
+        if (mm.index < 300 && /^\s*SERIES/i.test(t.slice(mm.index + mm[0].length, mm.index + mm[0].length + 12))) series = true;
+      } while (count < 50 && (mm = re.exec(t)) && ++count);
+      let score = (m.index < 200 ? 1000 : 0) + Math.min(count, 30) * 10 - i * 0.001;
+      if (series) score += 3000;
+      hits.push({ c, page: i + 1, idx: m.index, len: m[0].length, score, t });
+    }
+  }
+  hits.sort((a, b) => b.score - a.score);
+  if (!hits.length){ box.innerHTML = `<div class="empty">「${esc(q)}」は見つかりませんでした。<br>品番の一部だけで探すと出ることがあります。</div>`; return; }
+  const top = hits.slice(0, 120);
+  box.innerHTML = `<div class="muted" style="margin-top:6px">${hits.length}ページ見つかりました${hits.length > 120 ? '（上位120件を表示）' : ''}</div>` +
+    top.map((h, k) => {
+      const s = Math.max(0, h.idx - 40), e = Math.min(h.t.length, h.idx + h.len + 60);
+      const snip = (s > 0 ? '…' : '') + esc(h.t.slice(s, h.idx)) + '<mark>' + esc(h.t.slice(h.idx, h.idx + h.len)) + '</mark>' + esc(h.t.slice(h.idx + h.len, e)) + (e < h.t.length ? '…' : '');
+      const tags = pageTags(h.t).map(([cls, name]) => `<span class="tag ${cls}">${name}</span>`).join('');
+      return `<button class="res" data-k="${k}">
+        <div class="meta"><span class="pg">P.${h.page}</span>${tags}<span style="flex:1"></span><span>${esc(h.c.maker)}</span></div>
+        <div class="snip">${snip.replace(/\n/g, ' ')}</div></button>`;
+    }).join('');
+  box.querySelectorAll('.res').forEach(b => b.onclick = () => { const h = top[+b.dataset.k]; openViewer(h.c.id, h.page); });
+}
+
+/* ---------- ページ表示 ---------- */
+const V = { catId: null, page: 1, zoom: 1, doc: null, renderTask: null, token: 0 };
+const ZOOMS = [1, 1.5, 2, 3];
+const MAX_PIXELS = 12e6;   // iPhoneのキャンバス上限に余裕をもたせる
+
+async function renderPageTo(doc, pageNum, canvas, cssWidth){
+  const page = await doc.getPage(pageNum);
+  const base = page.getViewport({ scale: 1 });
+  const cssScale = cssWidth / base.width;
+  let pxScale = cssScale * (window.devicePixelRatio || 1);
+  const maxScale = Math.sqrt(MAX_PIXELS / (base.width * base.height));
+  pxScale = Math.min(pxScale, maxScale);
+  const vp = page.getViewport({ scale: pxScale });
+  canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
+  canvas.style.width = Math.floor(cssWidth) + 'px';
+  canvas.style.height = Math.floor(base.height * cssScale) + 'px';
+  const task = page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport: vp });
+  return { task, page };
+}
+
+async function openViewer(catId, page){
+  V.catId = catId; V.page = page; V.zoom = 1;
+  $('viewer').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  await drawViewer();
+}
+async function drawViewer(){
+  const c = catById(V.catId);
+  $('vCat').textContent = c ? `／${c.pages}　${catLabel(c)}` : '';
+  $('vPage').textContent = 'P.' + V.page;
+  $('vGo').value = '';
+  $('vZoom').textContent = Math.round(V.zoom * 100) + '%';
+  updateMarkBtn();
+  const token = ++V.token;
+  const sc = $('vscroll');
+  try {
+    const doc = await getDoc(V.catId);
+    if (token !== V.token) return;
+    if (V.renderTask) { try { V.renderTask.cancel(); } catch(e){} }
+    const old = sc.querySelector('canvas');
+    const canvas = document.createElement('canvas');
+    const width = (sc.clientWidth - 16) * V.zoom;
+    const { task } = await renderPageTo(doc, V.page, canvas, width);
+    if (token !== V.token) { task.cancel(); return; }
+    V.renderTask = task;
+    await task.promise;
+    if (token !== V.token) return;
+    if (old){ old.width = 0; old.height = 0; }
+    sc.innerHTML = ''; sc.appendChild(canvas);
+  } catch (e) {
+    if (e && e.name === 'RenderingCancelledException') return;
+    console.error(e);
+    sc.innerHTML = `<div id="vload">ページを開けませんでした。<br>${esc(e.message || e)}</div>`;
+  }
+}
+function closeViewer(){
+  $('viewer').classList.add('hidden'); document.body.style.overflow = '';
+  const cv = $('vscroll').querySelector('canvas'); if (cv){ cv.width = 0; cv.height = 0; }
+  $('vscroll').innerHTML = '<div id="vload">読み込み中…</div>';
+  if (curTab === 'marks') renderMarks();
+}
+function goPage(p){
+  const c = catById(V.catId); if (!c) return;
+  p = Math.max(1, Math.min(c.pages, p));
+  if (p === V.page) return;
+  V.page = p; $('vscroll').scrollTo(0, 0); drawViewer();
+}
+$('vBack').onclick = closeViewer;
+$('vPrev').onclick = () => goPage(V.page - 1);
+$('vNext').onclick = () => goPage(V.page + 1);
+$('vGo').addEventListener('change', e => { const n = parseInt(e.target.value, 10); if (n) goPage(n); e.target.blur(); });
+$('vZoomIn').onclick = () => { const i = ZOOMS.indexOf(V.zoom); if (i < ZOOMS.length - 1){ V.zoom = ZOOMS[i + 1]; drawViewer(); } };
+$('vZoomOut').onclick = () => { const i = ZOOMS.indexOf(V.zoom); if (i > 0){ V.zoom = ZOOMS[i - 1]; drawViewer(); } };
+// 左右スワイプでページ送り（拡大していない時だけ）
+(() => {
+  let sx = 0, sy = 0, st = 0;
+  const sc = $('vscroll');
+  sc.addEventListener('touchstart', e => { if (e.touches.length !== 1) { st = 0; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); }, { passive: true });
+  sc.addEventListener('touchend', e => {
+    if (!st || V.zoom !== 1) return;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Date.now() - st < 600 && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) goPage(V.page + (dx < 0 ? 1 : -1));
+  }, { passive: true });
+})();
+
+/* ---------- しおり ---------- */
+const findMark = (catId, page) => marks.find(m => m.catId === catId && m.page === page);
+function updateMarkBtn(){ $('vMark').classList.toggle('on', !!findMark(V.catId, V.page)); }
+$('vMark').onclick = () => {
+  const m = findMark(V.catId, V.page);
+  openMemo(m || { catId: V.catId, page: V.page, memo: '' }, !!m);
+};
+let memoTarget = null;
+function openMemo(m, exists){
+  memoTarget = m;
+  $('memoTitle').textContent = `P.${m.page} のしおり`;
+  $('memoText').value = m.memo || '';
+  $('memoSave').textContent = exists ? '保存' : 'しおりに入れる';
+  $('memoDlg').showModal();
+}
+$('memoCancel').onclick = () => $('memoDlg').close();
+$('memoSave').onclick = async () => {
+  const m = memoTarget; m.memo = $('memoText').value.trim();
+  if (!m.createdAt) m.createdAt = Date.now();
+  const id = await dbPut('marks', m);
+  if (m.id === undefined) m.id = id;
+  marks = await dbAll('marks');
+  $('memoDlg').close(); updateMarkBtn(); toast('しおりに保存しました');
+  if (curTab === 'marks') renderMarks();
+  if (curTab === 'compare') renderCompare();
+};
+function renderMarks(){
+  const box = $('marks');
+  if (!marks.length){ box.innerHTML = `<div class="empty">しおりはまだありません。<br>ページを開いて右上のしおりボタンを押すと、メモつきで保存できます。</div>`; return; }
+  const list = [...marks].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  box.innerHTML = list.map(m => {
+    const c = catById(m.catId);
+    return `<div class="card">
+      <div class="row"><b>P.${m.page}</b><span class="muted" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(catLabel(c))}</span></div>
+      ${m.memo ? `<div style="white-space:pre-wrap;margin:6px 0;font-size:15px">${esc(m.memo)}</div>` : `<div class="muted" style="margin:6px 0">（メモなし）</div>`}
+      <div class="row wrap">
+        <button class="btn" data-a="open" data-id="${m.id}">ひらく</button>
+        <button class="btn sub" data-a="edit" data-id="${m.id}">メモを書く</button>
+        <button class="btn sub" data-a="cmp" data-id="${m.id}">見比べに追加</button>
+        <button class="btn danger" data-a="del" data-id="${m.id}">消す</button>
+      </div></div>`;
+  }).join('');
+  box.querySelectorAll('button[data-a]').forEach(b => b.onclick = async () => {
+    const m = marks.find(x => x.id === +b.dataset.id); if (!m) return;
+    const a = b.dataset.a;
+    if (a === 'open') openViewer(m.catId, m.page);
+    if (a === 'edit') openMemo(m, true);
+    if (a === 'cmp') addCompare(m.catId, m.page);
+    if (a === 'del'){ if (confirm(`P.${m.page} のしおりを消しますか？`)){ await dbDel('marks', m.id); marks = await dbAll('marks'); renderMarks(); } }
+  });
+}
+
+/* ---------- 見比べ ---------- */
+function addCompare(catId, page){
+  if (compare.some(x => x.catId === catId && x.page === page)){ toast('もう見比べに入っています'); return; }
+  if (compare.length >= 3){ toast('見比べは3ページまで。どれか外してね'); return; }
+  compare.push({ catId, page }); saveCompare(); toast(`見比べに追加（${compare.length}/3）`);
+}
+$('vCmp').onclick = () => addCompare(V.catId, V.page);
+let cmpToken = 0;
+async function renderCompare(){
+  const box = $('compare');
+  box.querySelectorAll('canvas').forEach(c => { c.width = 0; c.height = 0; });
+  if (!compare.length){ box.innerHTML = `<div class="empty">まだ何も入っていません。</div>`; return; }
+  const token = ++cmpToken;
+  box.innerHTML = compare.map((x, i) => {
+    const c = catById(x.catId), m = findMark(x.catId, x.page);
+    return `<div class="cmp">
+      <div class="ch"><div class="t"><b>P.${x.page}</b> <span class="muted">${esc(catLabel(c))}</span></div>
+        <button class="btn ghost" data-z="${i}" style="padding:6px 10px">拡大</button>
+        <button class="btn ghost" data-o="${i}" style="padding:6px 10px">ひらく</button>
+        <button class="btn danger" data-r="${i}" style="padding:6px 10px">外す</button></div>
+      <div class="cv" id="cv${i}"><div class="muted" style="padding:20px">読み込み中…</div></div>
+      ${m && m.memo ? `<div class="memo">${esc(m.memo)}</div>` : ''}
+    </div>`;
+  }).join('');
+  box.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { compare.splice(+b.dataset.r, 1); saveCompare(); renderCompare(); });
+  box.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const x = compare[+b.dataset.o]; openViewer(x.catId, x.page); });
+  const zoomState = compare.map(() => 1);
+  const draw = async (i) => {
+    const x = compare[i], holder = $('cv' + i); if (!holder) return;
+    try {
+      const doc = await getDoc(x.catId);
+      if (token !== cmpToken) return;
+      const cv = document.createElement('canvas');
+      const { task } = await renderPageTo(doc, x.page, cv, (holder.clientWidth || 340) * zoomState[i]);
+      await task.promise;
+      if (token !== cmpToken) return;
+      const old = holder.querySelector('canvas'); if (old){ old.width = 0; old.height = 0; }
+      holder.innerHTML = ''; holder.appendChild(cv);
+    } catch (e) {
+      if (e && e.name === 'RenderingCancelledException') return;
+      holder.innerHTML = `<div class="muted" style="padding:20px">開けませんでした</div>`;
+    }
+  };
+  box.querySelectorAll('[data-z]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.z; zoomState[i] = zoomState[i] === 1 ? 2 : 1;
+    b.textContent = zoomState[i] === 1 ? '拡大' : '縮小'; draw(i);
+  });
+  // カタログが違うと開き直しになるので、同じカタログ順にまとめて描く
+  const order = compare.map((x, i) => i).sort((a, b) => compare[a].catId.localeCompare(compare[b].catId));
+  for (const i of order){ if (token !== cmpToken) return; await draw(i); }
+}
+
+/* ---------- 本棚：追加と索引づくり ---------- */
+$('addBtn').onclick = () => {
+  if (!$('addMaker').value.trim()){ toast('メーカー名を入れてね'); $('addMaker').focus(); return; }
+  $('addFile').click();
+};
+$('addFile').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  const maker = $('addMaker').value.trim();
+  const name = $('addName').value.trim() || file.name.replace(/\.pdf$/i, '');
+  setBusy(true, 'PDFをスマホに保存中…（大きいファイルは少し時間がかかります）', 0);
+  try {
+    if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch(_){} }
+    const id = 'c' + Date.now().toString(36);
+    await dbPut('files', file, id);
+    // 開けるか確認してページ数を取る
+    const task = openPdf(await dbGet('files', id));
+    const doc = await task.promise;
+    const cat = { id, maker, name, pages: doc.numPages, size: file.size, indexed: false, done: 0, addedAt: Date.now() };
+    await task.destroy();
+    await dbPut('catalogs', cat);
+    catalogs.push(cat);
+    $('addName').value = '';
+    renderChips(); renderShelf();
+    await buildIndex(cat);
+  } catch (err) {
+    console.error(err);
+    setBusy(false);
+    alert('追加できませんでした。\n' + (err && err.name === 'QuotaExceededError' ? 'スマホの空き容量が足りないかもしれません。' : (err.message || err)));
+  }
+};
+function setBusy(on, msg, ratio){
+  $('addProg').classList.toggle('hidden', !on);
+  $('addBtn').disabled = on;
+  if (msg) $('addMsg').textContent = msg;
+  if (ratio !== undefined) $('addBar').style.width = Math.round(ratio * 100) + '%';
+}
+let indexing = false;
+async function buildIndex(cat){
+  if (indexing) { toast('いま別のカタログの索引を作っています'); return; }
+  indexing = true;
+  showTab('shelf');
+  const blob = await dbGet('files', cat.id);
+  const arr = (await dbGet('texts', cat.id)) || [];
+  let task = null, doc = null;
+  const BATCH = 150;     // 150ページごとに開き直してメモリを空ける
+  try {
+    for (const [k, v] of openDocs){ v.task.destroy(); openDocs.delete(k); }
+    for (let p = (cat.done || 0) + 1; p <= cat.pages; p++){
+      if (!doc || (p - 1) % BATCH === 0){
+        if (task) await task.destroy();
+        task = openPdf(blob); doc = await task.promise;
+      }
+      const page = await doc.getPage(p);
+      const tc = await page.getTextContent();
+      let s = '';
+      for (const it of tc.items){ if (it.str !== undefined){ s += it.str; s += it.hasEOL ? '\n' : ' '; } }
+      arr[p - 1] = normText(s).replace(/\n\s*\n+/g, '\n').trim();
+      page.cleanup();
+      if (p % 20 === 0 || p === cat.pages){
+        setBusy(true, `索引を作っています… ${p} / ${cat.pages}ページ`, p / cat.pages);
+      }
+      if (p % 100 === 0 || p === cat.pages){
+        cat.done = p;
+        await dbPut('texts', arr, cat.id);
+        await dbPut('catalogs', cat);
+      }
+    }
+    cat.indexed = true; cat.done = cat.pages;
+    await dbPut('texts', arr, cat.id);
+    await dbPut('catalogs', cat);
+    texts.set(cat.id, arr);
+    setBusy(true, `できました！ ${cat.pages}ページ分の索引ができました。`, 1);
+    setTimeout(() => setBusy(false), 2500);
+    toast('索引ができました。検索できます');
+  } catch (err) {
+    console.error(err);
+    setBusy(true, `途中で止まりました（${cat.done}ページまで保存済み）。本棚の「続きから」を押してね。`, (cat.done || 0) / cat.pages);
+    $('addBtn').disabled = false;
+  } finally {
+    if (task) { try { await task.destroy(); } catch(_){} }
+    indexing = false;
+    renderShelf(); runSearch();
+  }
+}
+const fmtSize = b => b > 1e9 ? (b / 1e9).toFixed(1) + 'GB' : Math.round(b / 1e6) + 'MB';
+async function renderShelf(){
+  const box = $('shelf');
+  if (!catalogs.length) box.innerHTML = `<div class="muted">まだありません。</div>`;
+  else box.innerHTML = catalogs.map(c => `<div class="card cat">
+      <div class="t">${esc(c.name)}</div>
+      <div class="muted">${esc(c.maker)}　${c.pages}ページ　${fmtSize(c.size)}</div>
+      <div class="muted">${c.indexed ? '索引：できています ✓' : `索引：まだ（${c.done || 0}/${c.pages}ページ）`}</div>
+      <div class="row wrap" style="margin-top:8px">
+        <button class="btn" data-a="open" data-id="${c.id}">1ページ目をひらく</button>
+        ${c.indexed ? '' : `<button class="btn sub" data-a="index" data-id="${c.id}">${c.done ? '続きから' : '索引を作る'}</button>`}
+        <button class="btn ghost" data-a="rename" data-id="${c.id}">名前を変える</button>
+        <button class="btn danger" data-a="del" data-id="${c.id}">消す</button>
+      </div></div>`).join('');
+  box.querySelectorAll('button[data-a]').forEach(b => b.onclick = async () => {
+    const c = catById(b.dataset.id); if (!c) return;
+    const a = b.dataset.a;
+    if (a === 'open') openViewer(c.id, 1);
+    if (a === 'index') buildIndex(c);
+    if (a === 'rename'){
+      const maker = prompt('メーカー', c.maker); if (maker === null) return;
+      const name = prompt('カタログ名', c.name); if (name === null) return;
+      c.maker = maker.trim() || c.maker; c.name = name.trim() || c.name;
+      await dbPut('catalogs', c); renderChips(); renderShelf();
+    }
+    if (a === 'del'){
+      if (!confirm(`「${c.name}」を消しますか？\nこのカタログのしおりも消えます。`)) return;
+      const o = openDocs.get(c.id); if (o){ o.task.destroy(); openDocs.delete(c.id); }
+      await dbDel('files', c.id); await dbDel('texts', c.id); await dbDel('catalogs', c.id);
+      for (const m of marks.filter(m => m.catId === c.id)) await dbDel('marks', m.id);
+      texts.delete(c.id);
+      compare = compare.filter(x => x.catId !== c.id); saveCompare();
+      await loadAll();
+    }
+  });
+  if (navigator.storage && navigator.storage.estimate){
+    try {
+      const e = await navigator.storage.estimate();
+      $('storageInfo').textContent = `このアプリの保存量：${fmtSize(e.usage || 0)}`;
+    } catch(_){}
+  }
+}
+
+/* ---------- オフライン用 ---------- */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+loadAll().catch(e => { console.error(e); $('results').innerHTML = `<div class="empty">読み込みでエラーが出ました。<br>${esc(e.message || e)}</div>`; });
+updateCmpBadge();
+</script>
+</body>
+</html>
