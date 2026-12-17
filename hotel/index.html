@@ -325,13 +325,13 @@ it[ds.f]=ds.b?t.checked:ds.n?(parseFloat(t.value)||0):t.value;if(ds.f==="n"&&!it
 ["gesturestart","gesturechange"].forEach(function(n){document.addEventListener(n,function(e){if(!(e.target.closest&&e.target.closest("#pv")))e.preventDefault()},{passive:false})});
 document.addEventListener("touchmove",function(e){if(e.touches.length>1&&!(e.target.closest&&e.target.closest("#pv")))e.preventDefault()},{passive:false});
 $("lg").onclick=function(){pca.loginRedirect({scopes:SC})};
-/* 森岡哲也さんの最初から入っていた金額（移動費27000・諸経費700・その他8000）を空にする（1回だけ） */
-function migrate(){var ch=false;K("w").forEach(function(w){if(w.n!=="森岡哲也"||w.mig1)return;
+/* 最初の職人（w0）に最初から入っていた金額（移動費27000・諸経費700・その他8000）を空にする（1回だけ） */
+function migrate(){var ch=false;K("w").forEach(function(w){if(w.id!=="w0"||w.mig1)return;
 function clr(o){if(o.m===27000&&o.e===700&&o.o===8000){o.m=0;o.e=0;o.o=0;return true}return false}
 clr(w);w.mig1=1;touch(w);ch=true;
 K("p").forEach(function(p){if(p.pw&&p.pw[w.id]){var q=Object.assign({},p.pw[w.id]);if(clr(q)){p.pw=Object.assign({},p.pw);p.pw[w.id]=q;touch(p)}}})});return ch}
 function start(){$("login").style.display="none";$("app").style.display="block";status("読み込み中…");
-var SEED=[{id:"w0",k:"w",s:1,n:"森岡哲也",r:0,m:0,e:0,o:0,role:"u",col:"F4A6A0",t:1,mig1:1},{id:"w1",k:"w",s:2,n:"木田健一郎",r:50000,m:0,e:0,o:0,role:"k",col:"F7B77A",t:1},{id:"w2",k:"w",s:3,n:"柏木竣太",r:50000,m:0,e:0,o:0,role:"k",col:"F5D96B",t:1},{id:"w3",k:"w",s:4,n:"田崎一也",r:50000,m:0,e:0,o:0,role:"k",col:"A8D98A",t:1},{id:"w4",k:"w",s:5,n:"安藤匡摩",r:50000,m:0,e:0,o:0,role:"k",col:"6FCFB0",t:1},{id:"w5",k:"w",s:6,n:"皆川豪志",r:50000,m:0,e:0,o:0,role:"k",col:"7CC4EC",t:1},{id:"w6",k:"w",s:7,n:"山田楓",r:50000,m:0,e:0,o:0,role:"k",col:"8FA8F0",t:1},{id:"w7",k:"w",s:8,n:"石川昌和",r:50000,m:0,e:0,o:0,role:"k",col:"B79CEB",t:1},{id:"w8",k:"w",s:9,n:"岡林正人",r:50000,m:0,e:0,o:0,role:"k",col:"E39BD0",t:1},{id:"w9",k:"w",s:10,n:"田窪正衛",r:50000,m:0,e:0,o:0,role:"k",col:"D4B08C",t:1},{id:"w10",k:"w",s:11,n:"高見了司",r:50000,m:0,e:0,o:0,role:"k",col:"C3D86B",t:1},{id:"w11",k:"w",s:12,n:"松浦千愛",r:25000,m:0,e:0,o:0,role:"c",col:"F08FA8",t:1},{id:"w12",k:"w",s:13,n:"佐藤大典",r:25000,m:0,e:0,o:0,role:"c",col:"9DB4C0",t:1}];
+var SEED=[];
 load().then(function(r){all=(r&&r.items)||[];var seeded=migrate();if(!all.length){SEED.forEach(function(o){o.t=Date.now();all.push(o)});seeded=true}render();if(seeded)push();status("同期済み");setInterval(function(){pull(false)},10000);document.addEventListener("visibilitychange",function(){if(!document.hidden)pull(false)})})
 .catch(function(e){status("読み込み失敗："+e.message)})}
 try{pca=new msal.PublicClientApplication({auth:{clientId:CLIENT_ID,authority:"https://login.microsoftonline.com/consumers",redirectUri:location.origin+location.pathname},cache:{cacheLocation:"localStorage"}});
