@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="施工報告書">
 <title>施工報告書アプリ</title>
 <style>
 :root{--ink:#1d1d1f;--sub:#6b6b70;--line:#d9d9de;--bg:#f2f2f5;--accent:#c8361d;--xl:#1d6f42;--card:#fff}
@@ -879,7 +880,7 @@ async function odInit(){
 async function odToken(){
   const acc=pca.getActiveAccount();
   try{return(await pca.acquireTokenSilent({scopes:OD.SC,account:acc})).accessToken}
-  catch(e){await doSave();pca.acquireTokenRedirect({scopes:OD.SC});return new Promise(()=>{})}
+  catch(e){if(!navigator.onLine)throw new Error("圏外");await doSave();pca.acquireTokenRedirect({scopes:OD.SC});return new Promise(()=>{})}
 }
 async function odReq(method,rel,body,type){const t=await odToken();const h={Authorization:"Bearer "+t};if(body!=null)h["Content-Type"]=type||"application/json";return fetch(odPath(rel),{method,headers:h,body})}
 async function odGet(rel){const r=await odReq("GET",rel);if(r.status===404)return null;if(!r.ok)throw new Error("GET "+r.status);return r.json()}
@@ -959,5 +960,6 @@ setInterval(()=>{if(!document.hidden)odSoon(100)},60000);
   fillForm();renderList();show("home");odInit();
 })();
 </script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});</script>
 </body>
 </html>
