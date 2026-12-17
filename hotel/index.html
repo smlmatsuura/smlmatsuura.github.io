@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#2f5d9e">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="現場計算">
 <title>現場計算</title>
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--tx:#1c1e21;--sub:#6b7280;--ln:#e5e7eb;--ac:#2f5d9e;--wn:#c2410c;--ok:#15803d;--hd:#e9ecf1;--am:#fff4d6;--amt:#7a5200;--k:#2f6fcf;--u:#d9730d;--c:#1f9d55;--kb:#e4eefc;--ub:#fdecd8;--cb:#dff3e7;--rb:#fde8e8;--rt:#9b1c1c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
@@ -128,16 +129,17 @@ var cpk=0;function colSet(t){var it=find(t.dataset.id);if(!it)return;cpk=Date.no
 document.addEventListener("input",function(e){var t=e.target;if(t&&t.type==="color"&&t.dataset&&t.dataset.f==="col")colSet(t)});
 function typing(){if(Date.now()-cpk<5000)return true;var a=document.activeElement;return a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA")&&a.closest("#main")}
 function status(m){$("st").textContent=m}
-function token(){var acc=pca.getActiveAccount();return pca.acquireTokenSilent({scopes:SC,account:acc}).then(function(r){return r.accessToken}).catch(function(){pca.acquireTokenRedirect({scopes:SC});return new Promise(function(){})})}
+var LKEY="hotel_cache_v1";function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify(all))}catch(e){}}function loadLocal(){try{return JSON.parse(localStorage.getItem(LKEY)||"[]")}catch(e){return[]}}
+function token(){if(!pca)return Promise.reject(new Error("圏外"));var acc=pca.getActiveAccount();return pca.acquireTokenSilent({scopes:SC,account:acc}).then(function(r){return r.accessToken}).catch(function(){if(!navigator.onLine)throw new Error("圏外");pca.acquireTokenRedirect({scopes:SC});return new Promise(function(){})})}
 function gr(m,b){return token().then(function(t){var h={Authorization:"Bearer "+t};if(b)h["Content-Type"]="application/json";return fetch(URL_F,{method:m,headers:h,body:b})})}
 function load(){return gr("GET").then(function(r){if(r.status===404)return null;if(!r.ok)throw new Error("load "+r.status);return r.json()})}
-function push(){clearTimeout(timer);status("同期待ち…");timer=setTimeout(doSync,600)}
+function push(){saveLocal();clearTimeout(timer);status(navigator.onLine?"同期待ち…":"圏外：この端末に保存しました");timer=setTimeout(doSync,600)}
 function doSync(){if(busy){timer=setTimeout(doSync,500);return}busy=true;status("同期中…");
 load().then(function(r){all=merge(all,(r&&r.items)||[]);return gr("PUT",JSON.stringify({v:1,items:all}))})
-.then(function(r){if(!r.ok)throw new Error("save "+r.status);status("同期済み");busy=false;if(!typing())render()})
-.catch(function(){busy=false;status("同期失敗：再試行中");setTimeout(push,5000)})}
+.then(function(r){if(!r.ok)throw new Error("save "+r.status);saveLocal();status("同期済み");busy=false;if(!typing())render()})
+.catch(function(){busy=false;status(navigator.onLine?"同期失敗：再試行中":"圏外：この端末に保存しました（電波が戻ったら同期）");clearTimeout(timer);timer=setTimeout(doSync,navigator.onLine?5000:15000)})}
 function pull(force){if(busy||(!force&&(document.hidden||typing())))return;busy=true;if(force)status("更新中…");
-load().then(function(r){busy=false;if(r){var b=JSON.stringify(all);all=merge(all,r.items||[]);if(force||JSON.stringify(all)!==b){if(!typing())render()}}status("同期済み")}).catch(function(){busy=false;status("オフライン")})}
+load().then(function(r){busy=false;if(r){var b=JSON.stringify(all);all=merge(all,r.items||[]);if(JSON.stringify(all)!==b)saveLocal();if(force||JSON.stringify(all)!==b){if(!typing())render()}}status("同期済み")}).catch(function(){busy=false;status("圏外：この端末のデータを表示中")})}
 function curP(){return K("p").filter(function(x){return x.id===pid})[0]||null}
 function dfmt(dt){var d=new Date(dt+"T00:00:00");return(d.getMonth()+1)+"/"+d.getDate()+"（"+"日月火水木金土"[d.getDay()]+"）"}
 function ymd(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
@@ -330,14 +332,20 @@ function migrate(){var ch=false;K("w").forEach(function(w){if(w.id!=="w0"||w.mig
 function clr(o){if(o.m===27000&&o.e===700&&o.o===8000){o.m=0;o.e=0;o.o=0;return true}return false}
 clr(w);w.mig1=1;touch(w);ch=true;
 K("p").forEach(function(p){if(p.pw&&p.pw[w.id]){var q=Object.assign({},p.pw[w.id]);if(clr(q)){p.pw=Object.assign({},p.pw);p.pw[w.id]=q;touch(p)}}})});return ch}
-function start(){$("login").style.display="none";$("app").style.display="block";status("読み込み中…");
+var started=false;
+function start(){if(started)return;started=true;$("login").style.display="none";$("app").style.display="block";status("読み込み中…");
 var SEED=[];
-load().then(function(r){all=(r&&r.items)||[];var seeded=migrate();if(!all.length){SEED.forEach(function(o){o.t=Date.now();all.push(o)});seeded=true}render();if(seeded)push();status("同期済み");setInterval(function(){pull(false)},10000);document.addEventListener("visibilitychange",function(){if(!document.hidden)pull(false)})})
-.catch(function(e){status("読み込み失敗："+e.message)})}
+all=loadLocal();if(all.length){migrate();render();status("この端末のデータを表示中…")}
+function after(){setInterval(function(){pull(false)},10000);document.addEventListener("visibilitychange",function(){if(!document.hidden)pull(false)});window.addEventListener("online",function(){push()})}
+if(!pca){status("圏外：この端末のデータを表示中");after();return}
+load().then(function(r){var rem=(r&&r.items)||[],b=JSON.stringify(rem);all=merge(all,rem);var seeded=migrate();if(!all.length){SEED.forEach(function(o){o.t=Date.now();all.push(o)});seeded=true}saveLocal();render();if(seeded||JSON.stringify(all)!==b)push();else status("同期済み");after()})
+.catch(function(e){if(all.length){status("圏外：この端末のデータを表示中");after()}else status("読み込み失敗："+e.message)})}
+function offlineStart(msg){if(loadLocal().length){start()}else{$("login").style.display="block";$("lerr").textContent=msg}}
 try{pca=new msal.PublicClientApplication({auth:{clientId:CLIENT_ID,authority:"https://login.microsoftonline.com/consumers",redirectUri:location.origin+location.pathname},cache:{cacheLocation:"localStorage"}});
 pca.initialize().then(function(){return pca.handleRedirectPromise()}).then(function(r){var a=(r&&r.account)||pca.getAllAccounts()[0];if(a){pca.setActiveAccount(a);start()}else{$("login").style.display="block"}})
-.catch(function(e){$("login").style.display="block";$("lerr").textContent="ログインエラー："+e.message})
-}catch(e){$("login").style.display="block";$("lerr").textContent="読み込みエラー："+e.message}
+.catch(function(e){offlineStart("ログインエラー："+e.message)})
+}catch(e){pca=null;offlineStart("読み込みエラー："+e.message)}
 </script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});</script>
 </body>
 </html>
