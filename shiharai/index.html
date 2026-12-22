@@ -401,7 +401,8 @@ function unpaidView(){
     body=g.map(x=>{const label=x.k==='late'?'<span style="color:var(--due)">支払日を過ぎたもの</span>':x.k==='none'?'予定日なし':(x.k===t.slice(0,7)?'今月':(x.k.slice(0,4)!==t.slice(0,4)?x.k.slice(0,4)+'年':'')+(+x.k.slice(5))+'月')+'の支払予定';
       return `<div class="grp"><span>${label}</span><span>${yen(sum(x.items))}（${x.items.length}件）</span></div><div class="card" style="padding:4px 12px">${x.items.map(i=>rowHTML(i)).join('')}</div>`;}).join('');
   }
-  return `<div class="kpis"><div class="kpi"><div class="l">未払い 合計</div><div class="v">${man(sum(a))}</div><div class="s">${a.length}件</div></div>
+  return `${a.length?'<button class="btn block" id="payImg" style="margin:0 0 12px">📷 支払い一覧を画像で出す</button>':''}
+  <div class="kpis"><div class="kpi"><div class="l">未払い 合計</div><div class="v">${man(sum(a))}</div><div class="s">${a.length}件</div></div>
     <div class="kpi red"><div class="l">うち支払日過ぎ</div><div class="v">${man(sum(due))}</div><div class="s">${due.length}件</div></div></div>
   <div class="toolbar"><div class="seg3" style="flex:1"><button data-ug="vendor" class="${filt.ugroup==='vendor'?'on':''}">取引先ごと</button><button data-ug="date" class="${filt.ugroup==='date'?'on':''}">支払日順</button></div>
     <button class="btn sm ${selMode?'':'sub'}" id="selToggle">${selMode?'選択中':'選ぶ'}</button></div>
@@ -534,6 +535,7 @@ function bind(){
   const am=$('#accM');if(am){am.onchange=e=>{filt.accM=e.target.value;render();};
     document.querySelectorAll('[data-accm]').forEach(b=>b.onclick=()=>{const o=[...am.options].map(x=>x.value);let k=o.indexOf(filt.accM||'')+(+b.dataset.accm);
       if(k<0)k=o.length-1;if(k>=o.length)k=0;filt.accM=o[k];render();});}
+  const pi=$('#payImg');if(pi)pi.onclick=openPayImage;
   const ex=$('#exM');if(ex)ex.onchange=e=>{filt.exM=e.target.value;render();};
 }
 function updSel(){$('#selbar').classList.toggle('show',selMode);
@@ -585,6 +587,102 @@ $('#jsonFile').onchange=async e=>{
     save();year=null;toast('戻しました');render();}
   catch(err){alert('バックアップファイルを読み込めませんでした');}
 };
+
+
+/* ===== 支払い一覧の画像 ===== */
+function payTargets(month,withLate){
+  const t=today();
+  return allInv().filter(i=>{if(isPaid(i))return false;const d=dueDate(i);
+    if(d&&d.slice(0,7)===month)return true;if(withLate&&d&&d<month+'-01')return true;return false;});
+}
+function openPayImage(){
+  const un=allInv().filter(i=>!isPaid(i));
+  const ms=[...new Set(un.map(dueDate).filter(Boolean).map(d=>d.slice(0,7)))];
+  const nowM=today().slice(0,7);if(!ms.includes(nowM))ms.push(nowM);ms.sort();
+  let month=nowM,withLate=true;
+  openSheet(`<h3>支払い一覧を画像で出す</h3>
+    <div class="field"><label>どの月の支払分</label><select id="piM">${ms.map(m=>`<option value="${m}" ${m===month?'selected':''}>${m.slice(0,4)}年${+m.slice(5)}月末までに払う分</option>`).join('')}</select></div>
+    <label class="muted" style="display:flex;gap:6px;align-items:center;margin-top:10px"><input type="checkbox" id="piL" checked> 支払日を過ぎた未払いも入れる</label>
+    <p class="muted" id="piInfo"></p>
+    <div style="background:#fff;border-radius:10px;padding:6px;margin-top:6px"><img id="piImg" style="width:100%;display:block;border-radius:6px" alt=""></div>
+    <button class="btn block" id="piShare">画像を保存・送る</button>`);
+  const draw=()=>{
+    month=$('#piM').value;withLate=$('#piL').checked;
+    const list=payTargets(month,withLate);
+    $('#piInfo').textContent=list.length?list.length+'件 ・ 合計 '+yen(sum(list)):'この月に払う未払いはありません';
+    const c=renderPayCanvas(month,list);$('#piImg').src=c.toDataURL('image/png');$('#piImg').dataset.n=list.length;
+  };
+  $('#piM').onchange=draw;$('#piL').onchange=draw;draw();
+  $('#piShare').onclick=()=>{
+    const list=payTargets(month,withLate);if(!list.length)return toast('払うものがありません');
+    renderPayCanvas(month,list).toBlob(blob=>{
+      const name='支払い一覧_'+month.replace('-','年')+'月.png';
+      const file=new File([blob],name,{type:'image/png'});
+      if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file],title:'支払い一覧'}).catch(()=>{});
+      else download(name,blob);
+    },'image/png');
+  };
+}
+function renderPayCanvas(month,list){
+  const W=1080,P=56,F='-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif';
+  const g={};list.forEach(i=>(g[i.vendorId]=g[i.vendorId]||[]).push(i));
+  const ids=Object.keys(g).sort((a,b)=>sum(g[b])-sum(g[a]));
+  const meas=document.createElement('canvas').getContext('2d');
+  const wrap=(txt,font,maxW)=>{meas.font=font;const out=[];let line='';for(const ch of String(txt)){if(meas.measureText(line+ch).width>maxW&&line){out.push(line);line=ch;}else line+=ch;}if(line)out.push(line);return out.length?out:[''];};
+  // 各取引先ブロックの行を組み立て
+  const blocks=ids.map(id=>{
+    const v=vendor(id)||{};const items=g[id].sort((a,b)=>baseYM(a).localeCompare(baseYM(b)));
+    const bank=[];
+    if(v.bankName||v.bankBranch)bank.push(['銀行',[v.bankName,v.bankBranch].filter(Boolean).join('　')]);
+    if(v.bankNo)bank.push(['口座',(v.bankType||'普通')+'　'+v.bankNo]);
+    if(v.bankHolder)bank.push(['名義',v.bankHolder]);
+    if(v.bankMemo)bank.push([bank.length?'メモ':'振込先',v.bankMemo]);
+    if(!bank.length)bank.push(['振込先','未登録']);
+    const nameLines=wrap(vname(id),'700 46px '+F,W-2*P-60-330);
+    const bankLines=bank.map(([k,val])=>[k,wrap(val,'500 36px '+F,W-2*P-60-150)]);
+    const itemLines=items.map(i=>{const late=state(i).k==='due';return {t:mlabel(baseYM(i))+'分　'+i.account+(i.memo?'　'+i.memo:''),a:yen(i.amount),late};});
+    const h=40+nameLines.length*58+20+bankLines.reduce((s,b)=>s+b[1].length*50,0)+30+itemLines.length*48+36;
+    return {v,items,nameLines,bankLines,itemLines,h,tot:sum(items)};
+  });
+  const anyLate=list.some(i=>state(i).k==='due');
+  const headH=330,footH=anyLate?200:150;
+  const H=headH+blocks.reduce((s,b)=>s+b.h+28,0)+footH;
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  x.fillStyle='#f4f4f2';x.fillRect(0,0,W,H);
+  // ヘッダー
+  x.fillStyle='#1d1d1f';x.fillRect(0,0,W,headH);
+  x.fillStyle='#bbb';x.font='500 32px '+F;x.textBaseline='top';x.fillText('SML　支払い一覧',P,48);
+  x.fillStyle='#fff';x.font='700 56px '+F;x.fillText(month.slice(0,4)+'年'+(+month.slice(5))+'月末 支払分',P,96);
+  x.font='800 84px '+F;x.fillText(yen(sum(list)),P,176);
+  x.fillStyle='#bbb';x.font='500 30px '+F;x.textAlign='right';x.fillText(list.length+'件 ・ 作成 '+today().replace(/-/g,'/'),W-P,272);x.textAlign='left';
+  // 取引先ごと
+  let y=headH+28;
+  const rr=(X,Y,w,h,r)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath();};
+  blocks.forEach((b,n)=>{
+    const L=P,Wd=W-2*P;rr(L,y,Wd,b.h,28);x.fillStyle='#fff';x.fill();
+    let yy=y+40;const ix=L+30;
+    x.fillStyle='#1d1d1f';x.font='700 46px '+F;b.nameLines.forEach((ln,k)=>x.fillText(ln,ix,yy+k*58));
+    x.font='800 52px '+F;x.textAlign='right';x.fillStyle=b.items.some(i=>state(i).k==='due')?'#c0392b':'#1d1d1f';x.fillText(yen(b.tot),L+Wd-30,yy-2);x.textAlign='left';
+    yy+=b.nameLines.length*58+20;
+    // 振込先
+    const bh=b.bankLines.reduce((s,bl)=>s+bl[1].length*50,0)+16;
+    rr(ix-6,yy-8,Wd-48,bh,16);x.fillStyle='#f3f3f0';x.fill();
+    b.bankLines.forEach(([k,lines])=>{x.fillStyle='#6e6e73';x.font='500 30px '+F;x.fillText(k,ix+14,yy+6);
+      x.fillStyle=(k==='振込先'&&lines[0]==='未登録')?'#b9770e':'#1d1d1f';x.font=(k==='口座'?'700 ':'500 ')+'36px '+F;lines.forEach((ln,j)=>x.fillText(ln,ix+130,yy+j*50));yy+=lines.length*50;});
+    yy+=30;
+    // 明細
+    b.itemLines.forEach(it=>{x.fillStyle=it.late?'#c0392b':'#6e6e73';x.font='500 30px '+F;
+      let t=it.t;meas.font=x.font;while(meas.measureText(t).width>Wd-60-260&&t.length>1)t=t.slice(0,-1);if(t!==it.t)t=t.slice(0,-1)+'…';
+      x.fillText((it.late?'⚠ ':'')+t,ix,yy);x.textAlign='right';x.fillText(it.a,L+Wd-30,yy);x.textAlign='left';yy+=48;});
+    y+=b.h+28;
+  });
+  // 合計
+  x.fillStyle='#1d1d1f';x.fillRect(P,y+10,W-2*P,4);
+  x.font='700 44px '+F;x.fillText('合計　'+ids.length+'社・'+list.length+'件',P,y+44);
+  x.textAlign='right';x.font='800 56px '+F;x.fillText(yen(sum(list)),W-P,y+38);x.textAlign='left';
+  if(anyLate){x.fillStyle='#c0392b';x.font='500 28px '+F;x.fillText('⚠ は支払日を過ぎているもの',P,y+120);}
+  return c;
+}
 
 /* ===== シート ===== */
 let sheetBack=null;
