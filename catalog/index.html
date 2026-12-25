@@ -71,6 +71,11 @@ h2{font-size:16px;margin:18px 0 6px}
 .cv-sub{font-size:12px;color:var(--sub)}
 .cv-sub.warn{color:#8a4b08;font-weight:600}
 .cv-more{position:absolute;top:4px;right:4px;width:30px;height:30px;border-radius:15px;border:0;background:rgba(255,255,255,.92);box-shadow:0 1px 4px rgba(0,0,0,.25);font-size:18px;line-height:1;display:grid;place-items:center}
+.seg{display:flex;background:#e7e5df;border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:none;border-radius:9px;padding:8px 4px;font-size:14px;color:var(--sub)}
+.seg button.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.kind-badge{position:absolute;left:4px;top:4px;background:#2d6a3a;color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px}
+.tag.manual{background:#e8f3ea;color:#2d6a3a}
 .sheet-btns{display:flex;flex-direction:column;gap:8px;margin-top:12px}
 .cat .t{font-weight:700}
 .hidden{display:none!important}
@@ -118,6 +123,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
     <div class="search">
       <input id="q" type="search" placeholder="品番やことばで検索（例：DA2F、ホテルロック）" autocomplete="off" autocapitalize="characters" enterkeyhint="search">
     </div>
+    <div class="chips" id="kindChips"></div>
     <div class="chips" id="makerChips"></div>
   </div>
 </header>
@@ -141,15 +147,17 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 
   <!-- 本棚 -->
   <section id="tab-shelf" class="hidden">
-    <button class="btn block" id="addOpen">＋ カタログを追加</button>
+    <button class="btn block" id="addOpen">＋ カタログ・取説を追加</button>
     <div class="card hidden" id="addCard">
-      <div class="row"><div class="t" style="font-weight:700;flex:1">カタログPDFを追加</div><button class="btn ghost" id="addClose" style="padding:6px 12px">とじる</button></div>
+      <div class="row"><div class="t" style="font-weight:700;flex:1">PDFを追加</div><button class="btn ghost" id="addClose" style="padding:6px 12px">とじる</button></div>
       <p class="muted" style="margin:4px 0 8px">PDFはこのスマホの中に保存されます。電波がなくても開けます。</p>
+      <label class="f">種類</label>
+      <div class="seg" id="addKind"><button data-k="catalog" class="on">カタログ</button><button data-k="manual">取説</button></div>
       <label class="f">メーカー</label>
       <input class="tx" id="addMaker" list="makerList" placeholder="例：美和ロック">
       <datalist id="makerList"></datalist>
-      <label class="f">カタログ名</label>
-      <input class="tx" id="addName" placeholder="例：総合カタログ第34版">
+      <label class="f">名前</label>
+      <input class="tx" id="addName" placeholder="例：総合カタログ第34版／LHT取扱説明書">
       <div style="margin-top:12px">
         <input type="file" id="addFile" accept="application/pdf,.pdf" class="hidden">
         <button class="btn block" id="addBtn">PDFを選んで追加</button>
@@ -160,7 +168,8 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
         <p class="muted" style="margin:0">索引づくりの間は、この画面を開いたままにしてね。途中で閉じても、あとで続きから作れます。</p>
       </div>
     </div>
-    <div id="shelf" style="margin-top:14px"></div>
+    <div class="seg" id="shelfKind" style="margin-top:14px"></div>
+    <div id="shelf" style="margin-top:12px"></div>
     <p class="muted" id="storageInfo"></p>
   </section>
 </main>
@@ -258,6 +267,11 @@ const texts = new Map();       // id -> string[]
 let marks = [];
 let compare = [];              // [{catId, page}]
 let makerFilter = '';
+let kindFilter = '';          // 検索の絞り込み（'' / catalog / manual）
+let shelfKind = '';           // 本棚の表示
+let addKind = 'catalog';
+const KIND = { catalog: 'カタログ', manual: '取説' };
+const kindOf = c => c.kind || 'catalog';
 try { compare = JSON.parse(localStorage.getItem('cmp') || '[]'); } catch(e) { compare = []; }
 const saveCompare = () => { try { localStorage.setItem('cmp', JSON.stringify(compare)); } catch(e){} updateCmpBadge(); };
 
@@ -337,6 +351,14 @@ function updateCmpBadge(){ const b = $('cmpCount'); b.textContent = compare.leng
 
 /* ---------- メーカーで絞り込み ---------- */
 function renderChips(){
+  const kinds = [...new Set(catalogs.map(kindOf))];
+  const kbox = $('kindChips');
+  if (kinds.length < 2){ kbox.innerHTML = ''; kindFilter = ''; }
+  else {
+    kbox.innerHTML = [['', 'すべて'], ['catalog', 'カタログ'], ['manual', '取説']].map(([k, t]) =>
+      `<button class="chip ${k === kindFilter ? 'on' : ''}" data-k="${k}">${t}</button>`).join('');
+    kbox.querySelectorAll('.chip').forEach(b => b.onclick = () => { kindFilter = b.dataset.k; renderChips(); runSearch(); });
+  }
   const makers = [...new Set(catalogs.map(c => c.maker))];
   $('makerList').innerHTML = makers.map(m => `<option value="${esc(m)}">`).join('');
   const box = $('makerChips');
@@ -393,6 +415,7 @@ function runSearch(){
   const hits = [];
   for (const c of catalogs){
     if (makerFilter && c.maker !== makerFilter) continue;
+    if (kindFilter && kindOf(c) !== kindFilter) continue;
     const arr = texts.get(c.id); if (!arr) continue;
     for (let i = 0; i < arr.length; i++){
       const t = arr[i]; if (!t) continue;
@@ -417,7 +440,7 @@ function runSearch(){
       const snip = (s > 0 ? '…' : '') + esc(h.t.slice(s, h.idx)) + '<mark>' + esc(h.t.slice(h.idx, h.idx + h.len)) + '</mark>' + esc(h.t.slice(h.idx + h.len, e)) + (e < h.t.length ? '…' : '');
       const tags = pageTags(h.t).map(([cls, name]) => `<span class="tag ${cls}">${name}</span>`).join('');
       return `<button class="res" data-k="${k}">
-        <div class="meta"><span class="pg">P.${h.page}</span>${tags}<span style="flex:1"></span><span>${esc(h.c.maker)}</span></div>
+        <div class="meta"><span class="pg">P.${h.page}</span>${tags}<span style="flex:1"></span>${kindOf(h.c) === 'manual' ? '<span class="tag manual">取説</span>' : ''}<span>${esc(h.c.maker)}</span></div>
         <div class="snip">${snip.replace(/\n/g, ' ')}</div></button>`;
     }).join('');
   box.querySelectorAll('.res').forEach(b => b.onclick = () => { const h = top[+b.dataset.k]; openViewer(h.c.id, h.page, buildRegex($('q').value)); });
@@ -678,6 +701,10 @@ async function renderCompare(){
 }
 
 /* ---------- 本棚：追加と索引づくり ---------- */
+$('addKind').querySelectorAll('button').forEach(b => b.onclick = () => {
+  addKind = b.dataset.k;
+  $('addKind').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+});
 function showAdd(on){ $('addCard').classList.toggle('hidden', !on); $('addOpen').classList.toggle('hidden', on); }
 $('addOpen').onclick = () => { showAdd(true); $('addMaker').focus(); };
 $('addClose').onclick = () => { if (!indexing && $('addBtn').disabled === false) showAdd(false); else toast('索引づくりが終わるまで待ってね'); };
@@ -698,7 +725,7 @@ $('addFile').onchange = async e => {
     // 開けるか確認してページ数を取る
     const task = openPdf(await dbGet('files', id));
     const doc = await task.promise;
-    const cat = { id, maker, name, pages: doc.numPages, size: file.size, indexed: false, done: 0, addedAt: Date.now() };
+    const cat = { id, kind: addKind, maker, name, pages: doc.numPages, size: file.size, indexed: false, done: 0, addedAt: Date.now() };
     await task.destroy();
     await dbPut('catalogs', cat);
     catalogs.push(cat);
@@ -770,10 +797,20 @@ async function buildIndex(cat){
 const fmtSize = b => b > 1e9 ? (b / 1e9).toFixed(1) + 'GB' : Math.round(b / 1e6) + 'MB';
 async function renderShelf(){
   const box = $('shelf');
-  if (!catalogs.length){ box.innerHTML = `<div class="empty">まだカタログがありません。<br>上の「＋ カタログを追加」から入れてね。</div>`; }
-  else box.innerHTML = '<div class="covers">' + catalogs.map(c => `<div class="cv-item">
+  if (!catalogs.length){ box.innerHTML = `<div class="empty">まだカタログがありません。<br>上の「＋ カタログ・取説を追加」から入れてね。</div>`; }
+  const counts = { '': catalogs.length, catalog: catalogs.filter(c => kindOf(c) === 'catalog').length, manual: catalogs.filter(c => kindOf(c) === 'manual').length };
+  const seg = $('shelfKind');
+  seg.classList.toggle('hidden', !catalogs.length);
+  seg.innerHTML = [['', 'すべて'], ['catalog', 'カタログ'], ['manual', '取説']].map(([k, t]) =>
+    `<button data-k="${k}" class="${k === shelfKind ? 'on' : ''}">${t} ${counts[k]}</button>`).join('');
+  seg.querySelectorAll('button').forEach(b => b.onclick = () => { shelfKind = b.dataset.k; renderShelf(); });
+  const shown = catalogs.filter(c => !shelfKind || kindOf(c) === shelfKind)
+    .sort((a, b) => a.maker.localeCompare(b.maker, 'ja') || a.name.localeCompare(b.name, 'ja'));
+  if (catalogs.length && !shown.length) box.innerHTML = `<div class="empty">${KIND[shelfKind]}はまだありません。</div>`;
+  else if (catalogs.length) box.innerHTML = '<div class="covers">' + shown.map(c => `<div class="cv-item">
       <button class="cv-btn" data-open="${c.id}">
         <div class="cv-img">${c.cover ? `<img src="${c.cover}" alt="">` : '表紙を準備中…'}</div>
+        ${kindOf(c) === 'manual' ? '<span class="kind-badge">取説</span>' : ''}
         <div class="cv-name">${esc(c.name)}</div>
         <div class="cv-sub">${esc(c.maker)}・${c.pages}ページ</div>
         ${c.indexed ? '' : `<div class="cv-sub warn">索引がまだです（${c.done || 0}/${c.pages}）</div>`}
@@ -800,6 +837,7 @@ function openCatMenu(c){
     ...(c.indexed ? [] : [['index', c.done ? '索引を続きから作る' : '索引を作る', 'btn sub']]),
     ['cover', '表紙を作り直す', 'btn ghost'],
     ['rename', '名前を変える', 'btn ghost'],
+    ['kind', kindOf(c) === 'manual' ? '「カタログ」に移す' : '「取説」に移す', 'btn ghost'],
     ['del', 'このカタログを消す', 'btn danger'],
     ['close', 'とじる', 'btn ghost'],
   ];
@@ -810,6 +848,7 @@ function openCatMenu(c){
     if (a === 'open') openViewer(c.id, 1);
     if (a === 'index') buildIndex(c);
     if (a === 'cover'){ delete c.cover; await dbPut('catalogs', c); renderShelf(); }
+    if (a === 'kind'){ c.kind = kindOf(c) === 'manual' ? 'catalog' : 'manual'; await dbPut('catalogs', c); renderChips(); renderShelf(); toast(`「${KIND[c.kind]}」に移しました`); }
     if (a === 'rename'){
       const maker = prompt('メーカー', c.maker); if (maker === null) return;
       const name = prompt('カタログ名', c.name); if (name === null) return;
